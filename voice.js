@@ -89,16 +89,20 @@ async function speak(text) {
 
   if (apiKey) {
     try {
-      const url = `https://googleapis.com{encodeURIComponent(apiKey)}`;
+      const host = "https://googleapis.com";
+      const model = "gemini-2.5-flash-preview-tts";
+      const url = `https://${host}/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const promptText =
+        "Озвучь следующий текст на русском языке спокойным, " +
+        "уверенным, глубоким мужским голосом в стиле Джарвиса. " +
+        "Просто прочитай текст без лишних слов:\n\n" + clean;
+
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{
-            parts: [{
-              text: `Озвучь следующий текст на русском языке спокойным, уверенным, глубоким мужским голосом в стиле дворецкого Джарвиса. Не добавляй ничего от себя, просто прочитай текст:\n\n${clean}`
-            }]
-          }],
+          contents: [{ parts: [{ text: promptText }] }],
           generationConfig: {
             responseModalities: ["AUDIO"],
             speechConfig: {
@@ -112,7 +116,9 @@ async function speak(text) {
 
       if (res.ok) {
         const data = await res.json();
-        const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+        const part = data?.candidates?.[0]?.content?.parts?.find(
+          p => p.inlineData?.data
+        );
         if (part?.inlineData?.data) {
           await playPcmBase64(part.inlineData.data, 24000);
           return;
@@ -121,7 +127,6 @@ async function speak(text) {
     } catch (e) {}
   }
 
-  // Резервный голос телефона, если нет интернета или ключ не подошёл
   return new Promise((resolve) => {
     if (!window.speechSynthesis) return resolve();
     const u = new SpeechSynthesisUtterance(clean);
