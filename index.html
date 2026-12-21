@@ -9,27 +9,47 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="top-bar">
+    <button type="button" id="menuBtn" class="menu-toggle">⚙ Настройки</button>
+    <div id="menuDropdown" class="bar hidden">
+      <button type="button" id="wake">Режим «Джарвис»: выкл</button>
+      <button type="button" id="key">Ключ</button>
+      <button type="button" id="voice">Голос</button>
+      <button type="button" id="clear" class="danger">Очистить чат</button>
+    </div>
+  </div>
+
   <div id="orb"></div>
   <div id="status">Нажми на шар</div>
   <div id="log"></div>
+
   <form id="form">
+    <button type="button" id="attach" class="icon-btn" title="Прикрепить файл">📎</button>
     <input id="text" placeholder="Напиши Джарвису...">
-    <button>→</button>
+    <button type="button" id="stop" class="icon-btn" title="Остановить">⏹</button>
+    <button type="submit" class="send-btn">→</button>
   </form>
-  <div class="bar">
-    <button id="wake">Режим «Джарвис»: выкл</button>
-    <button id="stop">Стоп</button>
-    <button id="key">Ключ</button>
-    <button id="voice">Голос</button>
-    <button id="attach">Файл</button>
-    <button id="clear">Очистить</button>
-  </div>
+
   <input type="file" id="file" hidden accept="image/*">
   <script src="config.js"></script>
   <script src="voice.js"></script>
   <script src="brain.js"></script>
   <script src="app.js"></script>
   <script>
+    const menuBtn = document.getElementById('menuBtn');
+    const menuDropdown = document.getElementById('menuDropdown');
+
+    menuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      menuDropdown.classList.toggle('hidden');
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!menuDropdown.contains(e.target) && e.target !== menuBtn) {
+        menuDropdown.classList.add('hidden');
+      }
+    });
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('sw.js');
     }
