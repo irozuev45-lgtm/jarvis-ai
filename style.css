@@ -1,20 +1,31 @@
 *{box-sizing:border-box}
 html{font-size:16px}
 body{margin:0;background:#05080f;color:#cfe8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;height:100dvh;padding:10px 12px;font-size:1rem;line-height:1.5;overflow-x:hidden}
-#orb{width:110px;height:110px;flex:none;border-radius:50%;background:radial-gradient(circle,#7fdcff,#0a4a7a);box-shadow:0 0 30px #1aa7ff;margin:6px 0}
+
+.top-bar{width:100%;max-width:720px;display:flex;justify-content:flex-end;position:relative;z-index:10}
+.menu-toggle{background:#111b2b;border:1px solid #234;padding:8px 14px;border-radius:20px;font-size:0.85rem;color:#cfe8ff}
+.bar{position:absolute;top:42px;right:0;background:#0f1726;border:1px solid #253852;border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:210px;box-shadow:0 8px 24px rgba(0,0,0,0.6)}
+.bar.hidden{display:none}
+.bar button{width:100%;text-align:left;padding:10px 14px;border-radius:10px;background:#162338;font-size:0.9rem}
+.bar button:hover{background:#1f324f}
+.bar button.danger{background:#3b161c;color:#ffb8c0}
+
+#orb{width:100px;height:100px;flex:none;border-radius:50%;background:radial-gradient(circle,#7fdcff,#0a4a7a);box-shadow:0 0 30px #1aa7ff;margin:4px 0}
 #orb.listening{background:radial-gradient(circle,#9affc8,#0a7a4a);box-shadow:0 0 60px #3dff9a;animation:p 1s infinite}
 #orb.thinking{background:radial-gradient(circle,#ffe88a,#7a5a0a);box-shadow:0 0 50px #ffd13d;animation:p .6s infinite}
 #orb.speaking{animation:p 1.4s infinite}
 @keyframes p{50%{transform:scale(1.12)}}
 #status{font-size:0.85rem;opacity:.8;margin-bottom:6px}
+
 #log{flex:1;width:100%;max-width:720px;overflow-y:auto;padding:6px 2px;display:flex;flex-direction:column;gap:10px}
 #log div{margin:0;padding:10px 14px;border-radius:18px;max-width:85%;line-height:1.5;font-size:1rem;word-wrap:break-word}
 .me{background:#12365a;margin-left:auto!important;border-bottom-right-radius:4px!important}
 .ai{background:#16202e;max-width:92%!important;border-bottom-left-radius:4px!important}
 .err{background:#5a1212;color:#ffd0d0}
 .draw{width:100%;max-width:680px;background:#0b1320;border:1px solid #234;border-radius:16px;margin:6px 0}
-#form{display:flex;gap:8px;width:100%;max-width:720px;margin-top:8px}
-#text{flex:1;min-width:0;padding:10px 16px;border-radius:24px;border:1px solid #234;background:#0b1320;color:#fff;font-size:1rem;outline:none}
-#form button{flex:none;padding:10px 16px;border-radius:24px}
-button{padding:8px 14px;border-radius:18px;border:0;background:#1b4f7a;color:#fff;font-size:0.85rem;font-weight:500;cursor:pointer}
-.bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;justify-content:center;width:100%;max-width:720px}
+
+#form{display:flex;gap:6px;width:100%;max-width:720px;margin-top:8px;align-items:center}
+#text{flex:1;min-width:0;padding:10px 14px;border-radius:24px;border:1px solid #234;background:#0b1320;color:#fff;font-size:1rem;outline:none}
+button{padding:10px 14px;border-radius:24px;border:0;background:#1b4f7a;color:#fff;font-size:0.9rem;font-weight:500;cursor:pointer}
+.icon-btn{padding:10px 12px;background:#111b2b;border:1px solid #234;font-size:1rem;flex:none}
+.send-btn{padding:10px 16px;flex:none}
