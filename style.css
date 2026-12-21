@@ -1,9 +1,9 @@
 *{box-sizing:border-box}
-html,body{height:100%;margin:0;padding:0;overflow:hidden}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;position:fixed;inset:0;background:#05080f}
 html{font-size:16px}
-body{background:#05080f;color:#cfe8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;height:100dvh;padding:10px 12px;font-size:1rem;line-height:1.5}
+body{color:#cfe8ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;display:flex;flex-direction:column;align-items:center;height:100dvh;padding:10px 12px;font-size:1rem;line-height:1.5}
 
-.top-bar{width:100%;max-width:720px;display:flex;justify-content:flex-end;position:relative;z-index:10;flex:none}
+.top-bar{width:100%;max-width:720px;display:flex;justify-content:flex-end;position:relative;z-index:20;flex:none}
 .menu-toggle{background:#111b2b;border:1px solid #234;padding:8px 14px;border-radius:20px;font-size:0.85rem;color:#cfe8ff}
 .bar{position:absolute;top:42px;right:0;background:#0f1726;border:1px solid #253852;border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:210px;box-shadow:0 8px 24px rgba(0,0,0,0.6)}
 .bar.hidden{display:none}
@@ -11,14 +11,18 @@ body{background:#05080f;color:#cfe8ff;font-family:-apple-system,BlinkMacSystemFo
 .bar button:hover{background:#1f324f}
 .bar button.danger{background:#3b161c;color:#ffb8c0}
 
-#orb{width:84px;height:84px;flex:none;border-radius:50%;background:radial-gradient(circle,#7fdcff,#0a4a7a);box-shadow:0 0 25px #1aa7ff;margin:4px 0}
+.orb-box{display:flex;flex-direction:column;align-items:center;flex:none;transition:all .2s ease}
+#orb{width:84px;height:84px;flex:none;border-radius:50%;background:radial-gradient(circle,#7fdcff,#0a4a7a);box-shadow:0 0 25px #1aa7ff;margin:4px 0;transition:all .2s ease}
 #orb.listening{background:radial-gradient(circle,#9affc8,#0a7a4a);box-shadow:0 0 50px #3dff9a;animation:p 1s infinite}
 #orb.thinking{background:radial-gradient(circle,#ffe88a,#7a5a0a);box-shadow:0 0 40px #ffd13d;animation:p .6s infinite}
 #orb.speaking{animation:p 1.4s infinite}
 @keyframes p{50%{transform:scale(1.12)}}
 #status{font-size:0.85rem;opacity:.8;margin-bottom:4px;flex:none}
 
-#log{flex:1;min-height:0;width:100%;max-width:720px;overflow-y:auto;padding:6px 2px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+body.typing #orb{width:42px;height:42px;margin:0}
+body.typing #status{display:none}
+
+#log{flex:1;min-height:0;width:100%;max-width:720px;overflow-y:auto;padding:6px 2px;display:flex;flex-direction:column;gap:10px}
 #log div{margin:0;padding:10px 14px;border-radius:18px;max-width:85%;line-height:1.5;font-size:1rem;word-wrap:break-word;flex:none}
 .me{background:#12365a;margin-left:auto!important;border-bottom-right-radius:4px!important}
 .ai{background:#16202e;max-width:92%!important;border-bottom-left-radius:4px!important}
