@@ -1,13 +1,15 @@
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
-let ruVoice = null;
-let voiceIdx = 0;
+let audioCtx = null;
+let currentSource = null;
+let geminiVoiceIdx = 0;
+const GEMINI_VOICES = ["Charon", "Orus", "Fenrir", "Puck"];
 
 function listenOnce() {
   return new Promise((resolve, reject) => {
     if (!SR) return reject(new Error("Нет распознавания речи"));
     rec = new SR();
-    rec.lang = CONFIG.lang || "ru-RU";
+    rec.lang = (typeof CONFIG !== "undefined" && CONFIG.lang) || "ru-RU";
     rec.interimResults = false;
     rec.onresult = e => resolve(e.results[0][0].transcript);
     rec.onerror = e => reject(new Error(e.error));
@@ -20,49 +22,6 @@ function stopListening() {
   try { rec && rec.abort(); } catch (e) {}
 }
 
-function getRuVoices() {
-  const all = speechSynthesis.getVoices();
-  const ru = all.filter(v => v.lang && v.lang.toLowerCase().startsWith("ru"));
-  return ru.length ? ru : all;
-}
-
-function pickVoice() {
-  const list = getRuVoices();
-  if (!list.length) return;
-  if (!ruVoice) {
-    voiceIdx = 0;
-    ruVoice = list[0];
-  }
-}
-
-if (window.speechSynthesis) {
-  pickVoice();
-  speechSynthesis.onvoiceschanged = pickVoice;
-}
-
-function playJarvisPing() {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(520, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(980, ctx.currentTime + 0.12);
-
-    gain.gain.setValueAtTime(0.06, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start();
-    osc.stop(ctx.currentTime + 0.16);
-  } catch (e) {}
-}
-
 function cleanTextForSpeech(text) {
   return String(text || "")
     .replace(/```[\s\(\S\)]*?```/g, "Код выведен на экран.")
@@ -72,26 +31,103 @@ function cleanTextForSpeech(text) {
     .trim();
 }
 
-function speak(text) {
-  return new Promise(resolve => {
+function getStoredKey() {
+  if (typeof CONFIG !== "undefined") {
+    if (CONFIG.apiKey) return CONFIG.apiKey;
+    if (CONFIG.key) return CONFIG.key;
+    if (CONFIG.geminiKey) return CONFIG.geminiKey;
+  }
+  for (let i = 0; i < localStorage.length; i++) {
+    const val = localStorage.getItem(localStorage.key(i)) || "";
+    if (val.startsWith("AIza") || val.startsWith("AQ.")) return val.trim();
+  }
+  return "";
+}
+
+function playPcmBase64(base64, sampleRate = 24000) {
+  return new Promise((resolve) => {
+    try {
+      const binary = atob(base64);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+
+      const int16 = new Int16Array(bytes.buffer);
+      const float32 = new Float32Array(int16.length);
+      for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768;
+
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!audioCtx) audioCtx = new Ctx({ sampleRate });
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const buffer = audioCtx.createBuffer(1, float32.length, sampleRate);
+      buffer.copyToChannel(float32, 0);
+
+      const source = audioCtx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audioCtx.destination);
+      currentSource = source;
+
+      source.onended = () => {
+        currentSource = null;
+        resolve();
+      };
+      source.start();
+    } catch (e) {
+      resolve();
+    }
+  });
+}
+
+async function speak(text) {
+  stopSpeaking();
+  const clean = cleanTextForSpeech(text);
+  if (!clean) return;
+
+  const apiKey = getStoredKey();
+  const voiceName = GEMINI_VOICES[geminiVoiceIdx];
+
+  if (apiKey) {
+    try {
+      const url = `https://googleapis.com{encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: `Озвучь следующий текст на русском языке спокойным, уверенным, глубоким мужским голосом в стиле дворецкого Джарвиса. Не добавляй ничего от себя, просто прочитай текст:\n\n${clean}`
+            }]
+          }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName }
+              }
+            }
+          }
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+        if (part?.inlineData?.data) {
+          await playPcmBase64(part.inlineData.data, 24000);
+          return;
+        }
+      }
+    } catch (e) {}
+  }
+
+  // Резервный голос телефона, если нет интернета или ключ не подошёл
+  return new Promise((resolve) => {
     if (!window.speechSynthesis) return resolve();
-    speechSynthesis.cancel();
-
-    const clean = cleanTextForSpeech(text);
-    if (!clean) return resolve();
-
-    playJarvisPing();
-
     const u = new SpeechSynthesisUtterance(clean);
-    u.lang = CONFIG.lang || "ru-RU";
-    if (!ruVoice) pickVoice();
-    if (ruVoice) u.voice = ruVoice;
-
-    // Глубокий баритон + чёткая подача Джарвиса
-    u.pitch = 0.72;
-    u.rate = 1.08;
-    u.volume = 1.0;
-
+    u.lang = "ru-RU";
+    u.pitch = 0.75;
+    u.rate = 1.06;
     u.onend = resolve;
     u.onerror = resolve;
     speechSynthesis.speak(u);
@@ -99,14 +135,14 @@ function speak(text) {
 }
 
 function stopSpeaking() {
+  if (currentSource) {
+    try { currentSource.stop(); } catch (e) {}
+    currentSource = null;
+  }
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 
 function nextVoice() {
-  if (!window.speechSynthesis) return "Нет синтеза речи";
-  const list = getRuVoices();
-  if (!list.length) return "Нет русских голосов";
-  voiceIdx = (voiceIdx + 1) % list.length;
-  ruVoice = list[voiceIdx];
-  return ruVoice.name;
+  geminiVoiceIdx = (geminiVoiceIdx + 1) % GEMINI_VOICES.length;
+  return `Нейро-голос: ${GEMINI_VOICES[geminiVoiceIdx]}`;
 }
