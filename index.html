@@ -6,7 +6,7 @@
   <title>Джарвис</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#000000">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <div class="top-bar">
@@ -19,8 +19,11 @@
     </div>
   </div>
 
-  <div id="orb"></div>
-  <div id="status">Нажми на шар</div>
+  <div class="orb-box">
+    <div id="orb"></div>
+    <div id="status">Нажми на шар</div>
+  </div>
+
   <div id="log"></div>
 
   <form id="form">
@@ -52,14 +55,33 @@
       }
     });
 
-    textInput.addEventListener('focus', () => {
-      setTimeout(() => {
+    function syncViewport() {
+      if (window.visualViewport) {
+        document.body.style.height = window.visualViewport.height + 'px';
+        window.scrollTo(0, 0);
         logBox.scrollTop = logBox.scrollHeight;
-      }, 250);
+      }
+    }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewport);
+      window.visualViewport.addEventListener('scroll', syncViewport);
+    }
+
+    textInput.addEventListener('focus', () => {
+      document.body.classList.add('typing');
+      setTimeout(syncViewport, 100);
+    });
+
+    textInput.addEventListener('blur', () => {
+      document.body.classList.remove('typing');
+      setTimeout(syncViewport, 100);
     });
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js');
+      navigator.serviceWorker.getRegistrations().then(regs => {
+        for (let reg of regs) reg.unregister();
+      });
     }
   </script>
 </body>
