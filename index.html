@@ -2,11 +2,11 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
   <title>Джарвис</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#000000">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <div class="top-bar">
@@ -25,7 +25,7 @@
 
   <form id="form">
     <button type="button" id="attach" class="icon-btn" title="Прикрепить файл">📎</button>
-    <input id="text" placeholder="Напиши Джарвису...">
+    <input id="text" placeholder="Напиши Джарвису..." autocomplete="off">
     <button type="button" id="stop" class="icon-btn" title="Остановить">⏹</button>
     <button type="submit" class="send-btn">→</button>
   </form>
@@ -38,6 +38,8 @@
   <script>
     const menuBtn = document.getElementById('menuBtn');
     const menuDropdown = document.getElementById('menuDropdown');
+    const textInput = document.getElementById('text');
+    const logBox = document.getElementById('log');
 
     menuBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -48,6 +50,12 @@
       if (!menuDropdown.contains(e.target) && e.target !== menuBtn) {
         menuDropdown.classList.add('hidden');
       }
+    });
+
+    textInput.addEventListener('focus', () => {
+      setTimeout(() => {
+        logBox.scrollTop = logBox.scrollHeight;
+      }, 250);
     });
 
     if ('serviceWorker' in navigator) {
