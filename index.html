@@ -6,22 +6,24 @@
   <title>Джарвис</title>
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#000000">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
-  <div class="top-bar">
-    <button type="button" id="menuBtn" class="menu-toggle">⚙ Настройки</button>
-    <div id="menuDropdown" class="bar hidden">
-      <button type="button" id="wake">Режим «Джарвис»: выкл</button>
-      <button type="button" id="key">Ключ</button>
-      <button type="button" id="voice">Голос</button>
-      <button type="button" id="clear" class="danger">Очистить чат</button>
+  <div class="header-area" id="headerArea">
+    <div class="top-bar">
+      <button type="button" id="menuBtn" class="menu-toggle">⚙ Настройки</button>
+      <div id="menuDropdown" class="bar hidden">
+        <button type="button" id="wake">Режим «Джарвис»: выкл</button>
+        <button type="button" id="key">Ключ</button>
+        <button type="button" id="voice">Голос</button>
+        <button type="button" id="clear" class="danger">Очистить чат</button>
+      </div>
     </div>
-  </div>
 
-  <div class="orb-box">
-    <div id="orb"></div>
-    <div id="status">Нажми на шар</div>
+    <div class="orb-box">
+      <div id="orb"></div>
+      <div id="status">Нажми на шар</div>
+    </div>
   </div>
 
   <div id="log"></div>
@@ -43,6 +45,7 @@
     const menuDropdown = document.getElementById('menuDropdown');
     const textInput = document.getElementById('text');
     const logBox = document.getElementById('log');
+    const appBody = document.body;
 
     menuBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -55,27 +58,29 @@
       }
     });
 
-    function syncViewport() {
-      if (window.visualViewport) {
-        document.body.style.height = window.visualViewport.height + 'px';
-        window.scrollTo(0, 0);
-        logBox.scrollTop = logBox.scrollHeight;
-      }
+    function fixKeyboardLayout() {
+      if (!window.visualViewport) return;
+      const vv = window.visualViewport;
+      appBody.style.height = vv.height + 'px';
+      appBody.style.transform = `translateY(${vv.offsetTop}px)`;
+      logBox.scrollTop = logBox.scrollHeight;
     }
 
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', syncViewport);
-      window.visualViewport.addEventListener('scroll', syncViewport);
+      window.visualViewport.addEventListener('resize', fixKeyboardLayout);
+      window.visualViewport.addEventListener('scroll', fixKeyboardLayout);
     }
 
     textInput.addEventListener('focus', () => {
-      document.body.classList.add('typing');
-      setTimeout(syncViewport, 100);
+      appBody.classList.add('typing');
+      setTimeout(fixKeyboardLayout, 50);
+      setTimeout(fixKeyboardLayout, 300);
     });
 
     textInput.addEventListener('blur', () => {
-      document.body.classList.remove('typing');
-      setTimeout(syncViewport, 100);
+      appBody.classList.remove('typing');
+      appBody.style.transform = 'translateY(0px)';
+      appBody.style.height = '100dvh';
     });
 
     if ('serviceWorker' in navigator) {
