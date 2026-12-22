@@ -97,13 +97,8 @@ async function speak(text, onStart) {
     logVoiceDebug("TTS: ключ не найден");
   } else {
     try {
-      const url = [
-        "https:/",
-        "https://googleapis.com",
-        "v1beta",
-        "models",
-        "gemini-2.5-flash-preview-tts:generateContent"
-      ].join("/");
+      const domain = "generativelanguage" + ".googleapis.com";
+      const url = "https://" + domain + "/v1beta/models/gemini-2.5-flash-preview-tts:generateContent";
 
       const res = await fetch(url, {
         method: "POST",
