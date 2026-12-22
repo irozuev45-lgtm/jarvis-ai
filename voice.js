@@ -96,43 +96,47 @@ async function speak(text, onStart) {
   if (!key) {
     logVoiceDebug("TTS: ключ не найден");
   } else {
-    try {
-      const domain = "generativelanguage" + ".googleapis.com";
-      const url = "https://" + domain + "/v1beta/models/gemini-2.5-flash-preview-tts:generateContent";
+    const models = [
+      "gemini-2.5-flash-preview-tts",
+      "gemini-2.0-flash",
+      CONFIG.model
+    ].filter(Boolean);
 
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-goog-api-key": key
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: "Прочитай на русском спокойным мужским голосом:\n\n" + clean }] }],
-          generationConfig: {
-            responseModalities: ["AUDIO"],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName }
+    for (const m of models) {
+      const url = "https://googleapis.com" + m + ":generateContent";
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-goog-api-key": key
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: "Прочитай на русском спокойным мужским голосом:\n\n" + clean }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName }
+                }
               }
             }
-          }
-        })
-      });
+          })
+        });
 
-      const data = await res.json();
-      if (res.ok) {
-        const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
-        if (part?.inlineData?.data) {
-          await playPcmBase64(part.inlineData.data, onStart, 24000);
-          return;
+        const data = await res.json();
+        if (res.ok) {
+          const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+          if (part?.inlineData?.data) {
+            await playPcmBase64(part.inlineData.data, onStart, 24000);
+            return;
+          }
         } else {
-          logVoiceDebug("TTS: сервер не прислал аудио");
+          logVoiceDebug(m + " -> " + (data?.error?.message || res.status));
         }
-      } else {
-        logVoiceDebug("TTS ошибка (" + res.status + "): " + (data?.error?.message || "отказ сервера"));
+      } catch (e) {
+        logVoiceDebug(m + " сеть: " + e.message + " (" + url.slice(0, 45) + ")");
       }
-    } catch (e) {
-      logVoiceDebug("TTS сбой сети: " + e.message);
     }
   }
 
