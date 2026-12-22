@@ -19,7 +19,7 @@ function addLine(cls, text) {
 function splitSvg(answer) {
   const m = answer.match(/<svg[\s\S]*?<\/svg>/i);
   if (!m) return { text: answer, svg: null };
-  const text = answer.replace(m[0], "").replace(/```[a-z]*/gi, "").trim();
+  const text = answer.replace(m[0], "").trim();
   return { text, svg: m[0] };
 }
 
@@ -37,20 +37,23 @@ $("file").onchange = async e => {
   const f = e.target.files[0];
   e.target.value = "";
   if (!f) return;
-  if (f.size > 8 * 1024 * 1024) { addLine("err", "Файл больше 8 МБ"); return; }
+  if (f.size > 8 * 1024 * 1024) {
+    addLine("err", "Файл слишком большой (>8 МБ)");
+    return;
+  }
   const isText = f.type.startsWith("text/") ||
     /\.(txt|md|json|csv|js|html|css|py)$/i.test(f.name);
   if (isText) {
-    pendingFile = { kind: "text", name: f.name, text: (await f.text()).slice(0, 100000) };
+    pendingFile = { kind: "text", name: f.name, text: await f.text() };
   } else {
     const b64 = await new Promise(res => {
       const r = new FileReader();
       r.onload = () => res(r.result.split(",")[1]);
       r.readAsDataURL(f);
     });
-    pendingFile = { kind: "bin", name: f.name, mime: f.type || "application/pdf", data: b64 };
+    pendingFile = { kind: "bin", name: f.name, mime: f.type || "application/octet-stream", data: b64 };
   }
-  addLine("ai", "Файл прикреплён: " + f.name + ". Теперь задай вопрос про него.");
+  addLine("ai", "Файл прикреплён: " + f.name);
 };
 
 async function handle(text) {
@@ -63,10 +66,18 @@ async function handle(text) {
     pendingFile = null;
     const answer = await ask(text, file);
     const part = splitSvg(answer);
-    if (part.text) addLine("ai", part.text);
-    if (part.svg) addSvg(part.svg);
-    setState("speaking", "Говорю...");
-    await speak(part.text || "Готово, сэр.");
+
+    let shown = false;
+    const showAnswer = () => {
+      if (shown) return;
+      shown = true;
+      if (part.text) addLine("ai", part.text);
+      if (part.svg) addSvg(part.svg);
+      setState("speaking", "Говорю...");
+    };
+
+    await speak(part.text || "Готово, сэр.", showAnswer);
+    showAnswer();
   } catch (e) {
     addLine("err", e.message);
   }
@@ -77,7 +88,7 @@ async function handle(text) {
 async function wakeLoop() {
   while (wakeMode) {
     if (busy) { await sleep(300); continue; }
-    setState("listening", "Жду слово «Джарвис»...");
+    setState("listening", "Жду слово «Джарвис»");
     let t = "";
     try {
       t = await listenOnce();
@@ -93,10 +104,10 @@ async function wakeLoop() {
     }
     const i = t.toLowerCase().indexOf("джарвис");
     if (i < 0) continue;
-    let cmd = t.slice(i + 7).replace(/^[\s,.!?]+/, "");
+    let cmd = t.slice(i + 7).replace(/^[\s,.:!?-]+/, "").trim();
     if (!cmd) {
       await speak("Слушаю, сэр.");
-      try { cmd = await listenOnce(); } catch (e) { continue; }
+      try { cmd = await listenOnce(); } catch (e) {}
     }
     await handle(cmd);
   }
@@ -109,7 +120,8 @@ orb.onclick = async () => {
   setState("listening", "Слушаю...");
   try {
     const t = await listenOnce();
-    if (t) await handle(t); else setState("", "Не расслышал");
+    if (t) await handle(t);
+    else setState("", "Нажми на шар");
   } catch (e) {
     addLine("err", "Микрофон: " + e.message);
     setState("", "Нажми на шар");
@@ -126,10 +138,14 @@ $("form").onsubmit = e => {
 $("wake").onclick = () => {
   wakeMode = !wakeMode;
   $("wake").textContent = "Режим «Джарвис»: " + (wakeMode ? "вкл" : "выкл");
-  if (wakeMode) wakeLoop(); else stopListening();
+  if (wakeMode) wakeLoop();
+  else stopListening();
 };
 
-$("stop").onclick = () => { stopSpeaking(); stopListening(); };
+$("stop").onclick = () => {
+  stopSpeaking();
+  setState("", wakeMode ? "Жду слово «Джарвис»" : "Нажми на шар");
+};
 
 $("key").onclick = () => {
   const k = prompt("Вставь API-ключ:");
@@ -142,4 +158,7 @@ $("voice").onclick = async () => {
   await speak("Здравствуйте, сэр. Это новый голос.");
 };
 
-$("clear").onclick = () => { clearHistory(); logEl.innerHTML = ""; };
+$("clear").onclick = () => {
+  clearHistory();
+  logEl.innerHTML = "";
+};
