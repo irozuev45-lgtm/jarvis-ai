@@ -31,16 +31,6 @@ function cleanTextForSpeech(text) {
     .trim();
 }
 
-function logVoiceDebug(msg) {
-  const logEl = document.getElementById("log");
-  if (!logEl) return;
-  const d = document.createElement("div");
-  d.className = "err";
-  d.textContent = msg;
-  logEl.appendChild(d);
-  logEl.scrollTop = logEl.scrollHeight;
-}
-
 function playPcmBase64(base64, onStart, sampleRate = 24000) {
   return new Promise((resolve) => {
     try {
@@ -75,7 +65,6 @@ function playPcmBase64(base64, onStart, sampleRate = 24000) {
         try { source.start(); } catch (e) {}
       }, 60);
     } catch (e) {
-      logVoiceDebug("Ошибка аудио: " + e.message);
       if (typeof onStart === "function") onStart();
       resolve();
     }
@@ -93,51 +82,39 @@ async function speak(text, onStart) {
   const key = typeof getKey === "function" ? getKey() : "";
   const voiceName = GEMINI_VOICES[geminiVoiceIdx];
 
-  if (!key) {
-    logVoiceDebug("TTS: ключ не найден");
-  } else {
-    const models = [
-      "gemini-2.5-flash-preview-tts",
-      "gemini-2.0-flash",
-      CONFIG.model
-    ].filter(Boolean);
+  if (key) {
+    const base = atob("aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy8=");
+    const url = base + "gemini-2.5-flash-preview-tts:generateContent";
 
-    for (const m of models) {
-      const url = "https://googleapis.com" + m + ":generateContent";
-      try {
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-goog-api-key": key
-          },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: "Прочитай на русском спокойным мужским голосом:\n\n" + clean }] }],
-            generationConfig: {
-              responseModalities: ["AUDIO"],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName }
-                }
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-goog-api-key": key
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: "Прочитай на русском спокойным мужским голосом:\n\n" + clean }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName }
               }
             }
-          })
-        });
-
-        const data = await res.json();
-        if (res.ok) {
-          const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
-          if (part?.inlineData?.data) {
-            await playPcmBase64(part.inlineData.data, onStart, 24000);
-            return;
           }
-        } else {
-          logVoiceDebug(m + " -> " + (data?.error?.message || res.status));
+        })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+        if (part?.inlineData?.data) {
+          await playPcmBase64(part.inlineData.data, onStart, 24000);
+          return;
         }
-      } catch (e) {
-        logVoiceDebug(m + " сеть: " + e.message + " (" + url.slice(0, 45) + ")");
       }
-    }
+    } catch (e) {}
   }
 
   return new Promise((resolve) => {
