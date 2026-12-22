@@ -31,6 +31,16 @@ function cleanTextForSpeech(text) {
     .trim();
 }
 
+function logVoiceDebug(msg) {
+  const logEl = document.getElementById("log");
+  if (!logEl) return;
+  const d = document.createElement("div");
+  d.className = "err";
+  d.textContent = msg;
+  logEl.appendChild(d);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
 function playPcmBase64(base64, onStart, sampleRate = 24000) {
   return new Promise((resolve) => {
     try {
@@ -61,8 +71,11 @@ function playPcmBase64(base64, onStart, sampleRate = 24000) {
       };
 
       if (typeof onStart === "function") onStart();
-      source.start();
+      setTimeout(() => {
+        try { source.start(); } catch (e) {}
+      }, 60);
     } catch (e) {
+      logVoiceDebug("Ошибка аудио: " + e.message);
       if (typeof onStart === "function") onStart();
       resolve();
     }
@@ -80,61 +93,51 @@ async function speak(text, onStart) {
   const key = typeof getKey === "function" ? getKey() : "";
   const voiceName = GEMINI_VOICES[geminiVoiceIdx];
 
-  if (key) {
-    const ttsModels = [
-      "gemini-2.5-flash-preview-tts",
-      "gemini-2.5-flash-tts"
-    ];
+  if (!key) {
+    logVoiceDebug("TTS: ключ не найден");
+  } else {
+    try {
+      const url = [
+        "https:/",
+        "https://googleapis.com",
+        "v1beta",
+        "models",
+        "gemini-2.5-flash-preview-tts:generateContent"
+      ].join("/");
 
-    const promptText =
-      "Озвучь этот текст на русском языке спокойным, уверенным, " +
-      "глубоким мужским голосом дворецкого Джарвиса. " +
-      "Просто прочитай текст без лишних слов:\n\n" + clean;
-
-    for (const model of ttsModels) {
-      try {
-        const url = [
-          "https:/",
-          "generativelanguage.googleapis.com",
-          "v1beta",
-          "models",
-          model + ":generateContent"
-        ].join("/");
-
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "x-goog-api-key": key
-          },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: promptText }] }],
-            generationConfig: {
-              responseModalities: ["AUDIO"],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName }
-                }
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-goog-api-key": key
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: "Прочитай на русском спокойным мужским голосом:\n\n" + clean }] }],
+          generationConfig: {
+            responseModalities: ["AUDIO"],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName }
               }
             }
-          })
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          const part = data?.candidates?.[0]?.content?.parts?.find(
-            p => p.inlineData?.data
-          );
-          if (part?.inlineData?.data) {
-            await playPcmBase64(part.inlineData.data, onStart, 24000);
-            return;
           }
+        })
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+        if (part?.inlineData?.data) {
+          await playPcmBase64(part.inlineData.data, onStart, 24000);
+          return;
         } else {
-          const errData = await res.json().catch(() => ({}));
-          const st = document.getElementById("status");
-          if (st) st.textContent = "TTS ошибка: " + (errData?.error?.message || res.status);
+          logVoiceDebug("TTS: сервер не прислал аудио");
         }
-      } catch (e) {}
+      } else {
+        logVoiceDebug("TTS ошибка (" + res.status + "): " + (data?.error?.message || "отказ сервера"));
+      }
+    } catch (e) {
+      logVoiceDebug("TTS сбой сети: " + e.message);
     }
   }
 
