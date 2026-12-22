@@ -31,7 +31,7 @@ function cleanTextForSpeech(text) {
     .trim();
 }
 
-function playPcmBase64(base64, sampleRate = 24000) {
+function playPcmBase64(base64, onStart, sampleRate = 24000) {
   return new Promise((resolve) => {
     try {
       const binary = atob(base64);
@@ -59,24 +59,30 @@ function playPcmBase64(base64, sampleRate = 24000) {
         currentSource = null;
         resolve();
       };
+
+      if (typeof onStart === "function") onStart();
       source.start();
     } catch (e) {
+      if (typeof onStart === "function") onStart();
       resolve();
     }
   });
 }
 
-async function speak(text) {
+async function speak(text, onStart) {
   stopSpeaking();
   const clean = cleanTextForSpeech(text);
-  if (!clean) return;
+  if (!clean) {
+    if (typeof onStart === "function") onStart();
+    return;
+  }
 
   const key = typeof getKey === "function" ? getKey() : "";
   const voiceName = GEMINI_VOICES[geminiVoiceIdx];
 
   if (key) {
     try {
-      const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
+      const url = "https://googleapis.com" +
         "gemini-2.5-flash-preview-tts:generateContent";
 
       const promptText =
@@ -109,7 +115,7 @@ async function speak(text) {
           p => p.inlineData?.data
         );
         if (part?.inlineData?.data) {
-          await playPcmBase64(part.inlineData.data, 24000);
+          await playPcmBase64(part.inlineData.data, onStart, 24000);
           return;
         }
       }
@@ -117,13 +123,17 @@ async function speak(text) {
   }
 
   return new Promise((resolve) => {
-    if (!window.speechSynthesis) return resolve();
+    if (!window.speechSynthesis) {
+      if (typeof onStart === "function") onStart();
+      return resolve();
+    }
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = CONFIG.lang || "ru-RU";
     u.pitch = 0.75;
     u.rate = 1.06;
+    u.onstart = () => { if (typeof onStart === "function") onStart(); };
     u.onend = resolve;
-    u.onerror = resolve;
+    u.onerror = () => { if (typeof onStart === "function") onStart(); resolve(); };
     speechSynthesis.speak(u);
   });
 }
