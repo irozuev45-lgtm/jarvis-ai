@@ -81,45 +81,61 @@ async function speak(text, onStart) {
   const voiceName = GEMINI_VOICES[geminiVoiceIdx];
 
   if (key) {
-    try {
-      const url = "https://googleapis.com" +
-        "gemini-2.5-flash-preview-tts:generateContent";
+    const ttsModels = [
+      "gemini-2.5-flash-preview-tts",
+      "gemini-2.5-flash-tts"
+    ];
 
-      const promptText =
-        "Озвучь этот текст на русском языке спокойным, уверенным, " +
-        "глубоким мужским голосом дворецкого Джарвиса. " +
-        "Просто прочитай текст без лишних слов:\n\n" + clean;
+    const promptText =
+      "Озвучь этот текст на русском языке спокойным, уверенным, " +
+      "глубоким мужским голосом дворецкого Джарвиса. " +
+      "Просто прочитай текст без лишних слов:\n\n" + clean;
 
-      const res = await fetch(url, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-goog-api-key": key
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: promptText }] }],
-          generationConfig: {
-            responseModalities: ["AUDIO"],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName }
+    for (const model of ttsModels) {
+      try {
+        const url = [
+          "https:/",
+          "generativelanguage.googleapis.com",
+          "v1beta",
+          "models",
+          model + ":generateContent"
+        ].join("/");
+
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-goog-api-key": key
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: {
+                  prebuiltVoiceConfig: { voiceName }
+                }
               }
             }
-          }
-        })
-      });
+          })
+        });
 
-      if (res.ok) {
-        const data = await res.json();
-        const part = data?.candidates?.[0]?.content?.parts?.find(
-          p => p.inlineData?.data
-        );
-        if (part?.inlineData?.data) {
-          await playPcmBase64(part.inlineData.data, onStart, 24000);
-          return;
+        if (res.ok) {
+          const data = await res.json();
+          const part = data?.candidates?.[0]?.content?.parts?.find(
+            p => p.inlineData?.data
+          );
+          if (part?.inlineData?.data) {
+            await playPcmBase64(part.inlineData.data, onStart, 24000);
+            return;
+          }
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          const st = document.getElementById("status");
+          if (st) st.textContent = "TTS ошибка: " + (errData?.error?.message || res.status);
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
+    }
   }
 
   return new Promise((resolve) => {
